@@ -9,7 +9,8 @@ async function graphPost(path, body) {
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) console.error(`Graph API ${path} failed:`, JSON.stringify(data));
+  if (!res.ok) console.error(`[send] Graph API ${path} FAILED:`, JSON.stringify(data));
+  else if (path === '/me/messages' && !body.sender_action) console.log('[send] delivered to Messenger');
   return data;
 }
 

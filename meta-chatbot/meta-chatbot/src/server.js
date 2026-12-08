@@ -32,13 +32,20 @@ app.get('/', (_req, res) => res.send('Chatbot is running ✅'));
 // Webhook verification (Meta calls this once when you set the webhook URL)
 app.get('/webhook', (req, res) => {
   if (req.query['hub.mode'] === 'subscribe' && req.query['hub.verify_token'] === process.env.VERIFY_TOKEN) {
+    console.log('[webhook] Facebook verification OK');
     return res.status(200).send(req.query['hub.challenge']);
   }
+  console.warn('[webhook] verification FAILED (verify token does not match VERIFY_TOKEN)');
   res.sendStatus(403);
 });
 
 app.post('/webhook', (req, res) => {
-  if (!validSignature(req)) return res.sendStatus(401);
+  const b = req.body || {};
+  console.log(`[webhook] POST object=${b.object} entries=${(b.entry || []).length}`);
+  if (!validSignature(req)) {
+    console.warn('[webhook] REJECTED: signature does not match. Check that APP_SECRET in Render is the App Secret of this Facebook app.');
+    return res.sendStatus(401);
+  }
   res.sendStatus(200); // answer Meta fast, process after
   processWebhook(req.body).catch((err) => console.error('Webhook error:', err));
 });
@@ -72,7 +79,9 @@ async function processWebhook(body) {
 
       store.updateUser(userId, { platform });
       await meta.typing(userId).catch(() => {});
+      console.log(`[message] from ${userId}: ${text ? text.slice(0, 60) : '[image]'}`);
       const replies = await bot.handle({ userId, platform, text, hasImage });
+      console.log(`[reply] ${replies.length} message(s) to ${userId}`);
       for (const r of replies) await meta.sendText(userId, r);
     }
 
